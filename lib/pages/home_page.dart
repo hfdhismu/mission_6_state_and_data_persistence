@@ -1,119 +1,100 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 
-class HomePage extends StatefulWidget {
+import '../models/trip.dart';
+import '../providers/trip_provider.dart';
+
+class HomePage extends ConsumerWidget {
   const HomePage({super.key});
 
   @override
-  State<HomePage> createState() => _HomePageState();
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tripState = ref.watch(tripProvider);
 
-class _HomePageState extends State<HomePage> {
-  // ================= DATA TRIP =================
-  List<Map<String, dynamic>> trips = [
-    {
-      'title': 'Golden Pavilion',
-      'location': 'Kyoto, Japan',
-      'price': 500,
-    },
-    {
-      'title': 'Bali Beach',
-      'location': 'Bali, Indonesia',
-      'price': 350,
-    },
-  ];
+    final titleController = TextEditingController();
+    final locationController = TextEditingController();
+    final priceController = TextEditingController();
+    final descriptionController = TextEditingController();
 
-  final TextEditingController titleController = TextEditingController();
-  final TextEditingController locationController = TextEditingController();
-  final TextEditingController priceController = TextEditingController();
+    void showTripDialog({Trip? trip}) {
+      if (trip != null) {
+        titleController.text = trip.title;
+        locationController.text = trip.destination;
+        priceController.text = trip.price.toString();
+        descriptionController.text = trip.description;
+      } else {
+        titleController.clear();
+        locationController.clear();
+        priceController.clear();
+        descriptionController.clear();
+      }
 
-  // ================= DIALOG ADD / EDIT =================
-  void showTripDialog({int? index}) {
-    if (index != null) {
-      titleController.text = trips[index]['title'];
-      locationController.text = trips[index]['location'];
-      priceController.text = trips[index]['price'].toString();
-    } else {
-      titleController.clear();
-      locationController.clear();
-      priceController.clear();
-    }
+      showDialog(
+        context: context,
+        builder: (_) => AlertDialog(
+          backgroundColor: Colors.black,
+          title: Text(
+            trip == null ? 'Add Trip' : 'Edit Trip',
+            style: const TextStyle(color: Colors.white),
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _input(titleController, 'Trip Name'),
+                const SizedBox(height: 10),
+                _input(locationController, 'Location'),
+                const SizedBox(height: 10),
+                _input(priceController, 'Price', isNumber: true),
+                const SizedBox(height: 10),
+                _input(descriptionController, 'Description'),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                if (titleController.text.isEmpty ||
+                    locationController.text.isEmpty ||
+                    priceController.text.isEmpty ||
+                    descriptionController.text.isEmpty) {
+                  return;
+                }
 
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        backgroundColor: Colors.black,
-        title: Text(
-          index == null ? 'Add Trip' : 'Edit Trip',
-          style: const TextStyle(color: Colors.white),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _input(titleController, 'Trip Name'),
-            const SizedBox(height: 10),
-            _input(locationController, 'Location'),
-            const SizedBox(height: 10),
-            _input(priceController, 'Price', isNumber: true),
+                final newTrip = Trip(
+                  id: trip?.id ?? const Uuid().v4(),
+                  title: titleController.text,
+                  destination: locationController.text,
+                  price: int.parse(priceController.text),
+                  description: descriptionController.text,
+                );
+
+                if (trip == null) {
+                  await ref.read(tripProvider.notifier).addTrip(newTrip);
+                } else {
+                  await ref.read(tripProvider.notifier).editTrip(newTrip);
+                }
+
+                Navigator.pop(context);
+              },
+              child: const Text('Save'),
+            ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              if (titleController.text.isEmpty ||
-                  locationController.text.isEmpty ||
-                  priceController.text.isEmpty) return;
+      );
+    }
 
-              setState(() {
-                if (index == null) {
-                  // CREATE
-                  trips.add({
-                    'title': titleController.text,
-                    'location': locationController.text,
-                    'price': int.parse(priceController.text),
-                  });
-                } else {
-                  // UPDATE
-                  trips[index] = {
-                    'title': titleController.text,
-                    'location': locationController.text,
-                    'price': int.parse(priceController.text),
-                  };
-                }
-              });
-
-              Navigator.pop(context);
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ================= UI =================
-  @override
-  Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFF102A43),
       floatingActionButton: FloatingActionButton(
         backgroundColor: const Color(0xFF808EE4),
         onPressed: () => showTripDialog(),
         child: const Icon(Icons.add),
-      ),
-      bottomNavigationBar: BottomNavigationBar(
-        backgroundColor: Colors.black,
-        selectedItemColor: const Color(0xFF808EE4),
-        unselectedItemColor: Colors.white54,
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home), label: ''),
-          BottomNavigationBarItem(icon: Icon(Icons.search), label: ''),
-          BottomNavigationBarItem(icon: Icon(Icons.bookmark), label: ''),
-          BottomNavigationBarItem(icon: Icon(Icons.person), label: ''),
-        ],
       ),
       body: SafeArea(
         child: Padding(
@@ -134,49 +115,60 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
               const SizedBox(height: 12),
-
-              // ================= READ =================
               Expanded(
-                child: trips.isEmpty
-                    ? const Center(
+                child: tripState.when(
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (error, _) => Center(
+                    child: Text(
+                      'Error: $error',
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                  ),
+                  data: (trips) {
+                    if (trips.isEmpty) {
+                      return const Center(
                         child: Text(
                           'No trip yet',
                           style: TextStyle(color: Colors.white54),
                         ),
-                      )
-                    : ListView.builder(
-                        itemCount: trips.length,
-                        itemBuilder: (context, index) {
-                          final trip = trips[index];
+                      );
+                    }
 
-                          return GestureDetector(
-                            onTap: () {
-                              // KE DETAIL TRIP
-                              Navigator.pushNamed(context, '/detail');
-                            },
-                            onLongPress: () {
-                              // DELETE
-                              setState(() {
-                                trips.removeAt(index);
-                              });
-                            },
-                            child: Container(
-                              margin: const EdgeInsets.only(bottom: 12),
-                              padding: const EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                color: Colors.black,
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              child: Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Column(
+                    return ListView.builder(
+                      itemCount: trips.length,
+                      itemBuilder: (context, index) {
+                        final trip = trips[index];
+
+                        return GestureDetector(
+                          onTap: () {
+                            Navigator.pushNamed(
+                              context,
+                              '/detail',
+                              arguments: trip,
+                            );
+                          },
+                          onLongPress: () {
+                            _showDeleteDialog(context, ref, trip.id);
+                          },
+                          child: Container(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: Colors.black,
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Row(
+                              mainAxisAlignment:
+                                  MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Column(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        trip['title'],
+                                        trip.title,
                                         style: const TextStyle(
                                           color: Colors.white,
                                           fontSize: 16,
@@ -184,33 +176,45 @@ class _HomePageState extends State<HomePage> {
                                         ),
                                       ),
                                       Text(
-                                        trip['location'],
+                                        trip.destination,
                                         style: const TextStyle(
                                           color: Colors.white54,
                                         ),
                                       ),
+                                      const SizedBox(height: 4),
                                       Text(
-                                        '\$${trip['price']}',
+                                        trip.description,
+                                        style: const TextStyle(
+                                          color: Colors.white38,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        '\$${trip.price}',
                                         style: const TextStyle(
                                           color: Color(0xFF808EE4),
                                         ),
                                       ),
                                     ],
                                   ),
-                                  IconButton(
-                                    icon: const Icon(
-                                      Icons.edit,
-                                      color: Colors.white,
-                                    ),
-                                    onPressed: () =>
-                                        showTripDialog(index: index),
+                                ),
+                                IconButton(
+                                  icon: const Icon(
+                                    Icons.edit,
+                                    color: Colors.white,
                                   ),
-                                ],
-                              ),
+                                  onPressed: () =>
+                                      showTripDialog(trip: trip),
+                                ),
+                              ],
                             ),
-                          );
-                        },
-                      ),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
               ),
             ],
           ),
@@ -219,7 +223,40 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // ================= COMPONENT =================
+  void _showDeleteDialog(
+      BuildContext context, WidgetRef ref, String id) {
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        backgroundColor: Colors.black,
+        title: const Text(
+          'Delete Trip',
+          style: TextStyle(color: Colors.white),
+        ),
+        content: const Text(
+          'Are you sure you want to delete this trip?',
+          style: TextStyle(color: Colors.white54),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () async {
+              await ref.read(tripProvider.notifier).deleteTrip(id);
+              Navigator.pop(context);
+            },
+            child: const Text(
+              'Delete',
+              style: TextStyle(color: Colors.red),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _header() {
     return Row(
       children: const [
@@ -266,7 +303,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _input(
+  static Widget _input(
     TextEditingController controller,
     String hint, {
     bool isNumber = false,

@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import '../models/trip.dart';
 
 class TripDetailPage extends StatelessWidget {
   const TripDetailPage({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final Trip trip =
+        ModalRoute.of(context)!.settings.arguments as Trip;
+
     return Scaffold(
       backgroundColor: const Color(0xFF102A43),
       body: SingleChildScrollView(
@@ -17,15 +21,13 @@ class TripDetailPage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _titleSection(),
+                  _titleSection(trip),
                   const SizedBox(height: 16),
-                  _infoRow(),
+                  _infoRow(trip),
                   const SizedBox(height: 16),
                   _detailSection(),
                   const SizedBox(height: 16),
-                  _priceSection(context),
-                  const SizedBox(height: 20),
-                  _hotelSection(),
+                  _priceSection(context, trip),
                   const SizedBox(height: 24),
                   _footer(),
                 ],
@@ -55,7 +57,7 @@ class TripDetailPage extends StatelessWidget {
             child: IconButton(
               icon: const Icon(Icons.arrow_back, color: Colors.white),
               onPressed: () {
-                Navigator.pop(context); // ✅ BACK YANG BENAR
+                Navigator.pop(context);
               },
             ),
           ),
@@ -65,10 +67,10 @@ class TripDetailPage extends StatelessWidget {
   }
 
   // ================= TITLE =================
-  Widget _titleSection() {
-    return const Text(
-      'Golden Pavilion',
-      style: TextStyle(
+  Widget _titleSection(Trip trip) {
+    return Text(
+      trip.title,
+      style: const TextStyle(
         color: Colors.white,
         fontSize: 24,
         fontWeight: FontWeight.bold,
@@ -77,14 +79,12 @@ class TripDetailPage extends StatelessWidget {
   }
 
   // ================= INFO ROW =================
-  Widget _infoRow() {
+  Widget _infoRow(Trip trip) {
     return Row(
-      children: const [
-        _InfoItem(icon: Icons.location_on, label: 'Kyoto, Japan'),
-        SizedBox(width: 12),
-        _InfoItem(icon: Icons.person, label: '45,024 Visitor'),
-        SizedBox(width: 12),
-        _InfoItem(icon: Icons.star, label: '5.0'),
+      children: [
+        _InfoItem(icon: Icons.location_on, label: trip.destination),
+        const SizedBox(width: 12),
+        const _InfoItem(icon: Icons.star, label: '5.0'),
       ],
     );
   }
@@ -92,7 +92,8 @@ class TripDetailPage extends StatelessWidget {
   // ================= DETAIL =================
   Widget _detailSection() {
     return const Text(
-      'Embark on a tranquil journey to Japan’s iconic Kinkaku-ji Temple, also known as the Golden Pavilion. Set against the serene backdrop of Kyoto’s lush gardens and reflecting its golden splendor across the calm waters of the surrounding lake, this architectural marvel offers a peaceful harmony of nature, art, and spiritual reflection.',
+      'Enjoy your wonderful journey with Wanderly. '
+      'Your trip has been carefully planned for the best experience.',
       style: TextStyle(
         color: Colors.white70,
         fontSize: 14,
@@ -102,20 +103,20 @@ class TripDetailPage extends StatelessWidget {
   }
 
   // ================= PRICE + BOOK =================
-  Widget _priceSection(BuildContext context) {
+  Widget _priceSection(BuildContext context, Trip trip) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: const [
-            Text(
+          children: [
+            const Text(
               'Trip Price',
               style: TextStyle(color: Colors.white54),
             ),
             Text(
-              '\$500',
-              style: TextStyle(
+              '\$${trip.price}',
+              style: const TextStyle(
                 color: Colors.white,
                 fontSize: 22,
                 fontWeight: FontWeight.bold,
@@ -125,7 +126,11 @@ class TripDetailPage extends StatelessWidget {
         ),
         ElevatedButton(
           onPressed: () {
-            Navigator.pushNamed(context, '/booking'); // ✅ KE BOOKING
+            Navigator.pushNamed(
+              context,
+              '/booking',
+              arguments: trip,
+            );
           },
           style: ElevatedButton.styleFrom(
             backgroundColor: const Color(0xFF808EE4),
@@ -138,83 +143,11 @@ class TripDetailPage extends StatelessWidget {
             ),
           ),
           child: const Text(
-            'Booked Now!',
+            'Book Now!',
             style: TextStyle(color: Colors.white),
           ),
         ),
       ],
-    );
-  }
-
-  // ================= HOTEL =================
-  Widget _hotelSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Hotel nearest Golden Pavilion',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 12),
-        _hotelCard(
-          'Uehon Hotel Kyoto',
-          '¥47.500',
-          'https://images.unsplash.com/photo-1566073771259-6a8506099945',
-        ),
-        const SizedBox(height: 12),
-        _hotelCard(
-          'Kyoto Resort & Hotel',
-          '¥131.000',
-          'https://images.unsplash.com/photo-1542314831-068cd1dbfeeb',
-        ),
-      ],
-    );
-  }
-
-  Widget _hotelCard(String title, String price, String image) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.black,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 80,
-            height: 80,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              image: DecorationImage(
-                image: NetworkImage(image),
-                fit: BoxFit.cover,
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                price,
-                style: const TextStyle(color: Color(0xFF808EE4)),
-              ),
-            ],
-          ),
-        ],
-      ),
     );
   }
 
@@ -224,16 +157,6 @@ class TripDetailPage extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: const [
         Divider(color: Colors.white24),
-        SizedBox(height: 12),
-        Text(
-          'Enjoy your trip with glorious service\nfrom hafidh.co.id',
-          style: TextStyle(color: Colors.white),
-        ),
-        SizedBox(height: 8),
-        Text(
-          'Jl. Raya Pajajaran No.88, Kec. Taman Sari,\nBogor Tengah, Kota Bogor, Jawa Barat 16127',
-          style: TextStyle(color: Colors.white54, fontSize: 12),
-        ),
         SizedBox(height: 12),
         Text(
           '©2026 Wanderly. All Rights Reserved',

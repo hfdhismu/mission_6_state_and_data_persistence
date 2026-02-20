@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 class BookingPage extends StatefulWidget {
   const BookingPage({super.key});
@@ -10,15 +11,26 @@ class BookingPage extends StatefulWidget {
 class _BookingPageState extends State<BookingPage> {
   final TextEditingController nameController = TextEditingController();
   final TextEditingController dateController = TextEditingController();
-  int guest = 1;
 
-  void confirmBooking() {
+  int guest = 1;
+  bool isLoading = false;
+
+  final int pricePerGuest = 500;
+
+  // ================= CONFIRM =================
+  void confirmBooking() async {
     if (nameController.text.isEmpty || dateController.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Semua field wajib diisi')),
       );
       return;
     }
+
+    setState(() => isLoading = true);
+
+    await Future.delayed(const Duration(seconds: 1));
+
+    setState(() => isLoading = false);
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Booking berhasil 🎉')),
@@ -27,8 +39,31 @@ class _BookingPageState extends State<BookingPage> {
     Navigator.pop(context);
   }
 
+  // ================= DATE PICKER =================
+  Future<void> pickDate() async {
+    DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: DateTime.now(),
+      firstDate: DateTime.now(),
+      lastDate: DateTime(2030),
+    );
+
+    if (picked != null) {
+      dateController.text = DateFormat('dd MMMM yyyy').format(picked);
+    }
+  }
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    dateController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
+    int total = pricePerGuest * guest;
+
     return Scaffold(
       backgroundColor: const Color(0xFF102A43),
       appBar: AppBar(
@@ -38,13 +73,12 @@ class _BookingPageState extends State<BookingPage> {
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _tripSummary(),
             const SizedBox(height: 20),
             _bookingForm(),
             const SizedBox(height: 24),
-            _priceSummary(),
+            _priceSummary(total),
             const SizedBox(height: 24),
             _confirmButton(),
           ],
@@ -53,7 +87,7 @@ class _BookingPageState extends State<BookingPage> {
     );
   }
 
-  // ================= TRIP SUMMARY =================
+  // ================= TRIP =================
   Widget _tripSummary() {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -77,14 +111,13 @@ class _BookingPageState extends State<BookingPage> {
             ),
           ),
           const SizedBox(width: 12),
-          Column(
+          const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: const [
+            children: [
               Text(
-                'Golden Pavillion',
+                'Golden Pavilion',
                 style: TextStyle(
                   color: Colors.white,
-                  fontSize: 16,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -109,13 +142,11 @@ class _BookingPageState extends State<BookingPage> {
           'Booking Detail',
           style: TextStyle(
             color: Colors.white,
-            fontSize: 16,
             fontWeight: FontWeight.bold,
           ),
         ),
         const SizedBox(height: 12),
 
-        // Name
         _inputField(
           controller: nameController,
           hint: 'Full Name',
@@ -123,16 +154,21 @@ class _BookingPageState extends State<BookingPage> {
 
         const SizedBox(height: 12),
 
-        // Date
-        _inputField(
-          controller: dateController,
-          hint: 'Travel Date',
-          icon: Icons.date_range,
+        // DATE PICKER FIELD
+        GestureDetector(
+          onTap: pickDate,
+          child: AbsorbPointer(
+            child: _inputField(
+              controller: dateController,
+              hint: 'Travel Date',
+              icon: Icons.date_range,
+            ),
+          ),
         ),
 
         const SizedBox(height: 12),
 
-        // Guest
+        // GUEST
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -145,9 +181,7 @@ class _BookingPageState extends State<BookingPage> {
                 IconButton(
                   onPressed: () {
                     if (guest > 1) {
-                      setState(() {
-                        guest--;
-                      });
+                      setState(() => guest--);
                     }
                   },
                   icon: const Icon(Icons.remove, color: Colors.white),
@@ -158,9 +192,9 @@ class _BookingPageState extends State<BookingPage> {
                 ),
                 IconButton(
                   onPressed: () {
-                    setState(() {
-                      guest++;
-                    });
+                    if (guest < 10) {
+                      setState(() => guest++);
+                    }
                   },
                   icon: const Icon(Icons.add, color: Colors.white),
                 ),
@@ -196,9 +230,7 @@ class _BookingPageState extends State<BookingPage> {
   }
 
   // ================= PRICE =================
-  Widget _priceSummary() {
-    int total = 500 * guest;
-
+  Widget _priceSummary(int total) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -206,51 +238,35 @@ class _BookingPageState extends State<BookingPage> {
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Price Summary',
-            style: TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 8),
-          _priceRow('Trip Price', '\$500'),
+          _priceRow('Trip Price', '\$$pricePerGuest'),
           _priceRow('Guest', '$guest person'),
           const Divider(color: Colors.white24),
-          _priceRow(
-            'Total',
-            '\$$total',
-            isBold: true,
-          ),
+          _priceRow('Total', '\$$total', isBold: true),
         ],
       ),
     );
   }
 
   Widget _priceRow(String label, String value, {bool isBold = false}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              color: Colors.white54,
-              fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
-            ),
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            color: Colors.white54,
+            fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
           ),
-          Text(
-            value,
-            style: TextStyle(
-              color: Colors.white,
-              fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
-            ),
+        ),
+        Text(
+          value,
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -260,17 +276,19 @@ class _BookingPageState extends State<BookingPage> {
       width: double.infinity,
       height: 50,
       child: ElevatedButton(
-        onPressed: confirmBooking,
+        onPressed: isLoading ? null : confirmBooking,
         style: ElevatedButton.styleFrom(
           backgroundColor: const Color(0xFF808EE4),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
         ),
-        child: const Text(
-          'Confirm Booking',
-          style: TextStyle(color: Colors.white),
-        ),
+        child: isLoading
+            ? const CircularProgressIndicator(color: Colors.white)
+            : const Text(
+                'Confirm Booking',
+                style: TextStyle(color: Colors.white),
+              ),
       ),
     );
   }

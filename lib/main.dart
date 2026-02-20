@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'services/hive_service.dart';
+
 import 'pages/login_page.dart';
 import 'pages/register_page.dart';
 import 'pages/home_page.dart';
@@ -6,8 +10,17 @@ import 'pages/trip_detail_page.dart';
 import 'pages/booking_page.dart';
 import 'pages/welcome_page.dart';
 
-void main() {
-  runApp(const WanderlyApp());
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // 🔥 Init Hive sebelum aplikasi berjalan
+  await HiveService.init();
+
+  runApp(
+    const ProviderScope(
+      child: WanderlyApp(),
+    ),
+  );
 }
 
 class WanderlyApp extends StatelessWidget {

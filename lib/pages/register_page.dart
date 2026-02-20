@@ -19,25 +19,66 @@ class _RegisterPageState extends State<RegisterPage> {
   bool hideConfirmPassword = true;
 
   void register() {
-    if (fullNameController.text.isEmpty ||
-        emailController.text.isEmpty ||
-        phoneController.text.isEmpty ||
-        passwordController.text.isEmpty ||
-        confirmPasswordController.text.isEmpty) {
+    final fullName = fullNameController.text.trim();
+    final email = emailController.text.trim();
+    final phone = phoneController.text.trim();
+    final password = passwordController.text.trim();
+    final confirmPassword = confirmPasswordController.text.trim();
+
+    // 1️⃣ Cek kosong
+    if (fullName.isEmpty ||
+        email.isEmpty ||
+        phone.isEmpty ||
+        password.isEmpty ||
+        confirmPassword.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Semua field wajib diisi')),
       );
       return;
     }
 
-    if (passwordController.text != confirmPasswordController.text) {
+    // 2️⃣ Validasi email sederhana
+    if (!email.contains('@')) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Email tidak valid')),
+      );
+      return;
+    }
+
+    // 3️⃣ Password minimal 8 karakter
+    if (password.length < 8) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Password minimal 8 karakter')),
+      );
+      return;
+    }
+
+    // 4️⃣ Konfirmasi password
+    if (password != confirmPassword) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Password tidak sama')),
       );
       return;
     }
 
-    Navigator.pushReplacementNamed(context, '/login');
+    // ✅ Jika semua valid
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Register berhasil! Silakan login')),
+    );
+
+    Future.delayed(const Duration(seconds: 1), () {
+      Navigator.pushReplacementNamed(context, '/login');
+    });
+  }
+
+  @override
+  void dispose() {
+    fullNameController.dispose();
+    emailController.dispose();
+    phoneController.dispose();
+    passwordController.dispose();
+    confirmPasswordController.dispose();
+    super.dispose();
   }
 
   @override
@@ -85,7 +126,7 @@ class _RegisterPageState extends State<RegisterPage> {
                   children: [
                     const Center(
                       child: Text(
-                        'Account register',
+                        'Account Register',
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: 18,
@@ -112,6 +153,7 @@ class _RegisterPageState extends State<RegisterPage> {
                       child: DropdownButtonHideUnderline(
                         child: DropdownButton<String>(
                           value: gender,
+                          isExpanded: true,
                           items: const [
                             DropdownMenuItem(
                               value: 'Wanita',
@@ -174,7 +216,6 @@ class _RegisterPageState extends State<RegisterPage> {
 
                     const SizedBox(height: 16),
 
-                    // Register button
                     SizedBox(
                       width: double.infinity,
                       height: 48,
@@ -192,7 +233,6 @@ class _RegisterPageState extends State<RegisterPage> {
 
                     const SizedBox(height: 8),
 
-                    // Login button
                     SizedBox(
                       width: double.infinity,
                       height: 48,
@@ -207,44 +247,6 @@ class _RegisterPageState extends State<RegisterPage> {
                           ),
                         ),
                         child: const Text('Login'),
-                      ),
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    // Divider
-                    Row(
-                      children: const [
-                        Expanded(child: Divider(color: Colors.white24)),
-                        Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 8),
-                          child: Text(
-                            'or',
-                            style: TextStyle(color: Colors.white54),
-                          ),
-                        ),
-                        Expanded(child: Divider(color: Colors.white24)),
-                      ],
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    // Google login
-                    SizedBox(
-                      width: double.infinity,
-                      height: 48,
-                      child: OutlinedButton(
-                        onPressed: () {},
-                        style: OutlinedButton.styleFrom(
-                          side: const BorderSide(color: Colors.white),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        child: const Text(
-                          'Login with Google',
-                          style: TextStyle(color: Colors.white),
-                        ),
                       ),
                     ),
                   ],
